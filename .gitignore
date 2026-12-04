@@ -1,0 +1,12 @@
+modules/
+.agr-cache/
+jobs/
+inputs/
+wt10-*/
+__pycache__/
+*.pyc
+*.blend
+*.blend1
+*.fbx
+*.max
+.env

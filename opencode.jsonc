@@ -1,0 +1,277 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "agr-pilot",
+  "model": "openai/gpt-6.2-astra",
+  "mcp": {
+    "timeout": {
+      "startup": 45000,
+      "catalog": 30000,
+      "execution": 900000
+    },
+    "servers": {
+      "agrpilot": {
+        "type": "local",
+        "protocol": "legacy",
+        "codemode": false,
+        "command": [
+          "C:/Users/artsafro/.AGR-pilot-live/.venv/Scripts/python.exe",
+          "-B",
+          "-I",
+          "C:/Users/artsafro/.opencode-3d/tools/agr_workflow.py"
+        ],
+        "cwd": "C:/Users/artsafro/.opencode-3d",
+        "environment": {
+          "AGR_WINDOW_REVISE_ROOT": "C:/Users/artsafro/agr-pilot/AGR-DigitalTwin/.worktrees/t_b085c47c"
+        }
+      },
+      "agrtools": {
+        "type": "local",
+        "protocol": "legacy",
+        "codemode": false,
+        "command": [
+          "C:/Users/artsafro/.AGR-pilot-live/.venv/Scripts/python.exe",
+          "-B",
+          "-m",
+          "agr_mcp.server"
+        ],
+        "cwd": "C:/Users/artsafro/.AGR-pilot-live",
+        "environment": {
+          "AGR_MCP_UNSAFE": "0",
+          "AGR_MCP_MAX_PID": "",
+          "AGR_BLENDER": "C:/Program Files/Blender Foundation/Blender 5.1/blender.exe"
+        }
+      },
+      "agrqa": {
+        "type": "local",
+        "protocol": "legacy",
+        "codemode": false,
+        "command": [
+          "C:/Users/artsafro/.opencode-3d/modules/.venv/Scripts/python.exe",
+          "-B",
+          "-I",
+          "C:/Users/artsafro/.opencode-3d/tools/optional/agr_qa.py"
+        ],
+        "cwd": "C:/Users/artsafro/.opencode-3d"
+      }
+    }
+  },
+  "policies": [
+    {
+      "action": "mcp.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "agrpilot",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "agrtools",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "question:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_registry:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_reference:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_k3_source_documents:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_scene_prepare:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_reveal_review:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_model_walls:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_window_samples:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_material_ids_review:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_brick_material_sample:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_build_accepted_decor:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_measure_decor_projection:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_revise_window_sample:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_inspect_fbx:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_elevation_bands:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_propose:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_parts_preview:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_confirm_pilot:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_state:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_build_pilot:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_review_result:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_preview:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrpilot_export_pilot:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrtools_agr_mesh_names:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrtools_agr_geojson_check:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrtools_agr_package_validate:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrtools_agr_xview_parity:*",
+      "effect": "allow"
+    },
+    {
+      "resource": "agrqa",
+      "action": "mcp.use",
+      "effect": "allow"
+    },
+    {
+      "resource": "agrqa_mesh_topology:*",
+      "action": "tool.use",
+      "effect": "allow"
+    },
+    {
+      "resource": "agrqa_ifc_storeys:*",
+      "action": "tool.use",
+      "effect": "allow"
+    },
+    {
+      "resource": "agrqa_validate_ids:*",
+      "action": "tool.use",
+      "effect": "allow"
+    },
+    {
+      "resource": "agrqa_validate_glb:*",
+      "action": "tool.use",
+      "effect": "allow"
+    }
+  ],
+  "permissions": [
+    {
+      "action": "*",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "question",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "agrpilot_*",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "agrtools_agr_mesh_names",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "agrtools_agr_geojson_check",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "agrtools_agr_package_validate",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "agrtools_agr_xview_parity",
+      "resource": "*",
+      "effect": "allow"
+    }
+  ]
+}
