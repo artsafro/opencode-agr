@@ -33,7 +33,7 @@ async def verify():
                     assert not result.isError, (name, result.content)
                     return json.loads(result.content[0].text)
 
-                facts = await call("inspect_fbx", source=str(fixture))
+                facts = await call("inspect_fbx", source=str(fixture), mode="geometry")
                 assert facts["mesh_count"] == 1 and facts["triangles"] == 12
                 summary = await call("elevation_bands", source=str(fixture), name_contains="Shell")
                 assert summary["bands"] == [{"min_m": 0.0, "max_m": 2.0, "count": 1}]
