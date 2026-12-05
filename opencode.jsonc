@@ -148,6 +148,11 @@
     },
     {
       "action": "tool.use",
+      "resource": "agrpilot_measure_fbx_selected:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
       "resource": "agrpilot_elevation_bands:*",
       "effect": "allow"
     },
