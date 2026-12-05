@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import io
 import json
+import math
 import msvcrt
 import os
 import re
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -482,6 +484,109 @@ def k3_source_documents(previews: list[str] | None = None) -> list[TextContent |
     return [TextContent(type="text", text=json.dumps(sorted(entries, key=lambda e: e["path"]), ensure_ascii=False))]
 
 
+INDEX_ROW_LIMIT = 100_000
+INDEX_TIMEOUT_S = 30
+INDEX_FORMAT = "fbx_source_mesh_index/1"
+INSTANCE_SUFFIX = re.compile(r"\s*\[\d+\](?:_\[\d+\])*(?:\.\d+)?$")
+FBX_ID = re.compile(r"-?[1-9][0-9]{0,18}")
+
+
+def index_rows(report, path, fingerprint):
+    if (report["format"] != INDEX_FORMAT or report["geometry_payloads_validated"] is not False
+            or type(report["fbx_version"]) is not int or report["fbx_version"] < 7400
+            or not re.fullmatch(r"\d+\.\d+\.\d+", report["python"])):
+        raise ValueError("Unsupported source index version or evidence scope")
+    source = report["source"]
+    if (source["sha256"] != fingerprint or Path(source["path"]) != path
+            or type(source["bytes"]) is not int or source["bytes"] != path.stat().st_size):
+        raise ValueError("Source index identity does not match the inspected FBX")
+    coverage = report["coverage"]
+    rows = report["objects"]
+    fields = ("limit", "total", "returned", "omitted_by_limit", "non_mesh_models")
+    if (coverage["scope"] != "binary_fbx_mesh_model_records" or coverage["order"] != "name_then_model_id"
+            or any(type(coverage[key]) is not int or coverage[key] < 0 for key in fields)
+            or not isinstance(rows, list) or not rows or coverage["limit"] != INDEX_ROW_LIMIT
+            or len(rows) != coverage["returned"] or len(rows) != min(coverage["total"], INDEX_ROW_LIMIT)
+            or coverage["omitted_by_limit"] != coverage["total"] - len(rows)
+            or coverage["complete"] is not (coverage["omitted_by_limit"] == 0)):
+        raise ValueError("Source index coverage is inconsistent or empty")
+    seen = set()
+    for row in rows:
+        key = row["model_id"]
+        if (not isinstance(row["name"], str) or not row["name"] or row["fbx_type"] != "Mesh"
+                or not FBX_ID.fullmatch(key) or key in seen):
+            raise ValueError(f"Invalid or duplicated source index row: {key!r}")
+        parent = row["parent"]
+        if (not FBX_ID.fullmatch(row["geometry_id"])
+                or (parent is not None and (not FBX_ID.fullmatch(parent["model_id"])
+                                            or not isinstance(parent["name"], str) or not parent["name"]))
+                or any(type(row[field]) is not int or row[field] < 0 for field in
+                       ("declared_vertex_count", "declared_polygon_index_count"))):
+            raise ValueError(f"Invalid source index links or declarations: {key!r}")
+        seen.add(key)
+    return rows
+
+
+def compact_label(label):
+    # Cap JSON-escaped UTF-8 bytes (not just characters), including control characters.
+    prefix = label[:160]
+    while len(json.dumps(prefix, ensure_ascii=False).encode("utf-8")) > 160:
+        prefix = prefix[:-1]
+    return prefix + ("…" if len(prefix) < len(label) else "")
+
+
+def inspect_source_index(path, name_contains, offset, limit):
+    fingerprint = sha(path)
+    revision = checkout_sha()
+    cache = ROOT / ".agr-cache"
+    cache.mkdir(exist_ok=True)
+    if cache.resolve() != cache:
+        raise ValueError("Source index output directory must not be redirected")
+    # Unique, never reused: no stale success after a failed subprocess, nor shared .partial file.
+    run = Path(tempfile.mkdtemp(prefix="source-index-", dir=cache))
+    target = run / "index.json"
+    try:
+        command = [sys.executable, "-B", "-I", str(LIVE / "tools/blender/fbx_structure.py"),
+                   str(path), str(target), "--inventory-limit", str(INDEX_ROW_LIMIT)]
+        result = subprocess.run(command, cwd=run, stdin=subprocess.DEVNULL, capture_output=True,
+                                env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=INDEX_TIMEOUT_S)
+        if result.returncode or not target.is_file():
+            diagnostic = (result.stdout + result.stderr).decode("utf-8", "replace")[-800:].strip()
+            raise ValueError(f"shared CLI returned {result.returncode} without a usable receipt: {diagnostic}")
+        report = read(target)
+        rows = index_rows(report, path, fingerprint)
+        if sha(path) != fingerprint or checkout_sha() != revision:
+            raise ValueError("Input or shared reader checkout changed during inspection")
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(f"FBX source index exceeded {INDEX_TIMEOUT_S} s; Blender was not started") from exc
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f"FBX source index failed: {str(exc)[:900]}") from exc
+
+    query = name_contains.casefold()
+    matched = [row for row in rows if query in row["name"].casefold()]
+    counts = Counter(INSTANCE_SUFFIX.sub("", row["name"]).strip() or row["name"] for row in rows)
+    top = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:18]
+    # An unfiltered initial call is an overview, not the first alphabetic page.
+    page = matched[offset:offset + min(limit, 12)] if query or offset else []
+    next_offset = offset + len(page)
+    return {"source": str(path), "sha256": fingerprint, "format": report["format"],
+            "fbx_version": report["fbx_version"], "python": report["python"], "reader_commit": revision,
+            "coverage": {key: report["coverage"][key] for key in
+                         ("scope", "order", "limit", "total", "returned", "omitted_by_limit", "non_mesh_models", "complete")},
+            "fbx_type_counts": dict(Counter(row["fbx_type"] for row in rows)),
+            "name_groups": {"scope": "all indexed rows; raw name labels with trailing instance IDs removed; not Revit family IDs",
+                            "distinct": len(counts), "top": [{"label": compact_label(label), "count": count} for label, count in top],
+                            "other_rows": len(rows) - sum(count for _, count in top)},
+            "match_count": len(matched), "match_count_exact": report["coverage"]["complete"],
+            "sample_offset": offset, "sample_next_offset": next_offset if page and next_offset < len(matched) else None,
+            "sample": [{"model_id": row["model_id"], "name": compact_label(row["name"])} for row in page],
+            "index_file": str(target), "geometry_payloads_validated": False, "step0_accepted": False,
+            "measurement": "Names and links only: no world elevations, contours or Step 0 approval. Use "
+                           "name_contains for index lookup. inspect_fbx(mode=\"geometry\") and elevation_bands "
+                           "explicitly use the full read-only Blender route (840 s; may fail on dense input). "
+                           "Use read-only Revit intake if a registered RVT/IFC is available."}
+
+
 def facts_for(path):
     fingerprint = sha(path)
     cache = ROOT / ".agr-cache" / fingerprint / checkout_sha()
@@ -500,10 +605,21 @@ def facts_for(path):
 
 @mcp.tool()
 def inspect_fbx(source: str, name_contains: str = "", z_min: float | None = None,
-                z_max: float | None = None, offset: int = 0, limit: int = 15) -> dict:
-    """Inspect FBX read-only (K3, fixture or inputs/file.fbx). Query mesh names/materials, Z overlaps and pages. Totals cover all geometry."""
-    if not 0 <= offset or not 1 <= limit <= 80 or (z_min is not None and z_max is not None and z_min > z_max):
+                z_max: float | None = None, offset: int = 0, limit: int = 15,
+                mode: Literal["index", "geometry"] = "index") -> dict:
+    """Read-only FBX. Default: source mesh name/link index, aggregate labels and JSON path; name query pages up to 12.
+
+    No measured geometry or Step 0 approval in index mode. Explicit geometry mode imports in Blender for
+    measured bounds, triangles, materials and optional Z filtering; it may time out on dense sources.
+    """
+    if (offset < 0 or not 1 <= limit <= 80
+            or any(z is not None and not math.isfinite(z) for z in (z_min, z_max))
+            or (z_min is not None and z_max is not None and z_min >= z_max)):
         raise ValueError("Invalid page or Z interval")
+    if mode == "index":
+        if z_min is not None or z_max is not None:
+            raise ValueError('Z needs mode="geometry"; the source index has no measured elevations')
+        return inspect_source_index(source_file(source), name_contains, offset, limit)
     path = source_file(source)
     facts = facts_for(path)
     meshes = [r for r in facts["objects"] if r.get("triangles", 0)]
