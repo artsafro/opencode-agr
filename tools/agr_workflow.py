@@ -59,9 +59,9 @@ def digest(value):
                                      separators=(",", ":")).encode()).hexdigest()
 
 
-def checkout_sha():
+def checkout_sha(root=None):
     # Read the dedicated checkout reference directly; never take an index lock.
-    git = LIVE / ".git"
+    git = (root or LIVE) / ".git"
     ref = (git / "HEAD").read_text().strip()
     if ref.startswith("ref: "):
         name = ref[5:]
@@ -650,6 +650,83 @@ def elevation_bands(source: str, name_contains: str) -> dict:
     strongest = sorted(bands, key=lambda key: (-bands[key], key))[:120]
     return {"name_contains": name_contains, "distinct_bands": len(bands), "mesh_count": sum(bands.values()),
             "bands": [{"min_m": a, "max_m": b, "count": bands[(a, b)]} for a, b in sorted(strongest)]}
+
+
+@mcp.tool()
+def measure_fbx_selected(source: str, index_file: str, model_ids: list[str]) -> dict:
+    """Measure 1–31 explicit Model ID strings from inspect_fbx(mode="index") on the same local FBX copy.
+
+    Pass its index_file unchanged; search/page the index to find the IDs, not names or Geometry IDs.
+    Uses the shared binary FBX CLI without Blender. Returns per-ID bounds and a JSON receipt with
+    vertices and polygons in FBX world XYZ metres (file axes, not project datum). Incomplete selections
+    are errors. This is not a floor schedule, a typical-floor contour, or Step 0 approval.
+    """
+    from math import isfinite
+
+    if not 1 <= len(model_ids) <= 31 or any(not re.fullmatch(r"-?[1-9][0-9]{0,18}", key) for key in model_ids):
+        raise ValueError("Select 1–31 explicit canonical Model ID strings")
+    if len(set(model_ids)) != len(model_ids):
+        raise ValueError("Duplicate Model ID in selection")
+    path = source_file(source)
+    inputs = ROOT / "inputs"
+    if inputs.resolve() != inputs or not path.is_relative_to(inputs):
+        raise ValueError("Selected geometry requires the FBX copy under the project's inputs directory")
+    cache = ROOT / ".agr-cache"
+    index = ROOT / index_file
+    resolved = index.resolve(strict=True)
+    if (resolved != index or resolved.parent.parent != cache or resolved.name != "index.json"
+            or not resolved.parent.name.startswith("source-index-") or not resolved.is_file()):
+        raise ValueError("Use index_file from inspect_fbx(mode='index') in this project's cache")
+    root = Path(os.environ.get("AGR_FBX_MEASURE_PILOT_ROOT", str(LIVE))).resolve(strict=True)
+    cli = root / "tools/blender/fbx_structure.py"
+    if not (cli.is_file() and cli.with_name("fbx_selected_geometry.py").is_file()):
+        raise ValueError("The configured AGR pilot checkout does not contain the selected FBX reader (pilot PR #2320)")
+    revision = checkout_sha(root)
+    # Never accept output paths from the caller or reuse old receipts and their .partial names.
+    run = Path(tempfile.mkdtemp(prefix="source-measure-", dir=cache))
+    output = run / "geometry.json"
+    timeout = 30
+    command = [sys.executable, "-B", "-I", str(cli), str(path), str(output), "--measure-index", str(resolved),
+               *(f"--model-id={key}" for key in model_ids)]
+    try:
+        result = subprocess.run(command, cwd=run, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(f"Selected FBX measurement exceeded {timeout} s; Blender was not started") from exc
+    if result.returncode not in (0, 2) or not output.is_file():
+        diagnostic = (result.stderr or result.stdout).decode("utf-8", "replace").strip()[-900:]
+        raise ValueError(f"Shared FBX measurement failed (exit {result.returncode}): {diagnostic}")
+    if output.resolve() != output or output.samefile(path) or output.samefile(resolved):
+        raise ValueError("Selected FBX measurement output aliases an input or is redirected")
+    raw = output.read_bytes()
+    report = json.loads(raw)
+    rows = report["objects"]
+    scope = report["coverage"]
+    frame = report["frame"]
+    if (report["format"] != "fbx_selected_geometry/1" or [row["model_id"] for row in rows] != model_ids
+            or scope["selected"] != len(model_ids) or checkout_sha(root) != revision
+            or (frame["space"], frame["coordinate_order"], frame["coordinate_unit"]) != ("fbx_world", "file_xyz", "m")
+            or Path(report["source"]["path"]) != path or report["source"]["sha256"] != sha(path)
+            or Path(report["index"]["path"]) != resolved or report["index"]["sha256"] != sha(resolved)):
+        raise ValueError("Selected FBX receipt does not match requested IDs, input bytes or reader revision")
+    if (result.returncode or report["status"] != "measured" or scope["measured"] != len(model_ids)
+            or any(row["status"] != "measured" for row in rows)):
+        omitted = "; ".join(f"{row['model_id']}: {row['reason'][:160]}" for row in rows if row["status"] == "omitted")
+        raise ValueError(f"Selected FBX measurement incomplete (exit {result.returncode}, {report['status']}, "
+                         f"{scope['measured']}/{scope['selected']} measured): {omitted}")
+    objects = []
+    for row in rows:
+        vertices = row["vertices_m"]
+        axes = list(zip(*vertices, strict=True))
+        if len(axes) != 3 or not all(isfinite(v) for axis in axes for v in axis) or not row["polygons"]:
+            raise ValueError(f"Missing or non-finite measured geometry for Model ID {row['model_id']}")
+        objects.append({"model_id": row["model_id"], "geometry_id": row["geometry_id"],
+                        "parent_model_id": row["parent"]["model_id"] if row["parent"] is not None else None,
+                        "vertices": len(vertices), "polygons": len(row["polygons"]),
+                        "bounds_m": {"min": [min(axis) for axis in axes], "max": [max(axis) for axis in axes]}})
+    return {"format": report["format"], "status": report["status"], "source": report["source"],
+            "index": report["index"], "frame": frame, "coverage": scope, "objects": objects,
+            "measurement_file": str(output), "measurement_sha256": hashlib.sha256(raw).hexdigest(),
+            "reader_commit": revision, "step0_accepted": False}
 
 
 @mcp.tool()
