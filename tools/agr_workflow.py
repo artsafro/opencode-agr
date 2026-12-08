@@ -736,8 +736,10 @@ def stage_sheet(job: str, stage: Literal["0", "3", "readback"],
     """Show the shared AGR stage sheet inline; never records approval.
 
     Use a local job with stage-sheet.json prepared for the authorized source copy.
-    The pilot CLI consumes that configuration unchanged. Ask about the returned stage,
-    exact SHA and reply options in this session; do not substitute parts_preview.
+    The pilot CLI consumes that configuration unchanged. Attach only this one sheet in
+    the turn. Ask about the returned stage and reply options in this session and put
+    AGR_STAGE_SHEET_SHA256: <returned sha256> on its own plain-text line in the question.
+    Do not substitute parts_preview or ask for a decision if the picture was not shown.
     """
     from dt_ai.intake.stage_sheet import validate_sheet
 
@@ -772,6 +774,31 @@ def stage_sheet(job: str, stage: Literal["0", "3", "readback"],
         raise ValueError("Stage sheet changed before attachment; show a new sheet")
     return [TextContent(type="text", text=json.dumps(data, ensure_ascii=False)),
             ImageContent(type="image", mimeType="image/png", data=base64.b64encode(raw).decode("ascii"))]
+
+
+def record_stage_reply(job, stage, sheet_hash, receipt, session_id, quote):
+    """Operator-only: verify live OpenCode provenance, then use the shared decision writer."""
+    from dt_ai.intake.stage_sheet import stage_decision, validate_sheet
+
+    tool_dir = str(Path(__file__).resolve().parent)
+    if tool_dir not in sys.path:
+        sys.path.append(tool_dir)
+    from opencode_decision import verify_stage_reply
+
+    folder = job_dir(job)
+    store = folder / "stage-sheets"
+    receipt = Path(os.path.abspath(receipt))
+    if (folder != JOBS / job or receipt.parent.parent != store
+            or not re.fullmatch(r"[0-9a-f]{32}", receipt.parent.name)
+            or receipt.name != "stage-sheet.receipt.json" or receipt.resolve(strict=True) != receipt):
+        raise ValueError("Use the original stage sheet receipt in this job's MCP output directory")
+    data = validate_sheet(folder, stage, sheet_hash, receipt=receipt)
+    try:
+        text = verify_stage_reply(session_id, quote, data, job, ROOT)
+    except (KeyError, TypeError) as exc:
+        raise ValueError("Unexpected OpenCode session export format; no decision recorded") from exc
+    return stage_decision(folder, stage, sheet_hash, text, who=os.getlogin(), session=session_id,
+                          source="opencode", receipt=receipt)
 
 
 @mcp.tool()
@@ -1212,6 +1239,21 @@ def accept_wall_plan(job, expected, picture_sha, session_id, quote, message_id=N
 if __name__ == "__main__":
     if len(sys.argv) == 1:
         mcp.run()
+    elif sys.argv[1] == "record-stage-reply":
+        parser = argparse.ArgumentParser(prog="agr_workflow.py record-stage-reply")
+        parser.add_argument("job")
+        parser.add_argument("stage", choices=["0", "3", "readback"])
+        parser.add_argument("--sheet", required=True)
+        parser.add_argument("--receipt", required=True)
+        parser.add_argument("--session", required=True)
+        parser.add_argument("--quote", required=True, help="Verbatim reply the operator sent to the inline sheet")
+        command = parser.parse_args(sys.argv[2:])
+        try:
+            result = record_stage_reply(command.job, command.stage, command.sheet, command.receipt,
+                                        command.session, command.quote)
+        except (OSError, ValueError) as exc:
+            parser.exit(2, f"ERROR: {exc}\n")
+        print(json.dumps(result, ensure_ascii=True))
     else:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("action", choices=["approve", "decline", "accept-parts", "accept-wall-plan"])

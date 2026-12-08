@@ -2,6 +2,14 @@
   "$schema": "https://opencode.ai/config.json",
   "default_agent": "agr-pilot",
   "model": "openai/gpt-6.2-astra",
+  "media": {
+    "image": {
+      "auto_resize": false,
+      "max_width": 4096,
+      "max_height": 4096,
+      "max_base64_bytes": 8388608
+    }
+  },
   "mcp": {
     "timeout": {
       "startup": 45000,
