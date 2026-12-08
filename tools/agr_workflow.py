@@ -1,5 +1,6 @@
 """Project-local AGR workflow MCP. Approval is deliberately a separate human action."""
 import argparse
+import base64
 import hashlib
 import io
 import json
@@ -729,6 +730,77 @@ def measure_fbx_selected(source: str, index_file: str, model_ids: list[str]) -> 
             "reader_commit": revision, "step0_accepted": False}
 
 
+@mcp.tool(structured_output=False)
+def stage_sheet(job: str, stage: Literal["0", "3", "readback"],
+                plan_only: bool = False) -> list[TextContent | ImageContent]:
+    """Show the shared AGR stage sheet inline; never records approval.
+
+    Use a local job with stage-sheet.json prepared for the authorized source copy.
+    The pilot CLI consumes that configuration unchanged. Attach only this one sheet in
+    the turn. Ask about the returned stage and reply options in this session and put
+    AGR_STAGE_SHEET_SHA256: <returned sha256> on its own plain-text line in the question.
+    Do not substitute parts_preview or ask for a decision if the picture was not shown.
+    """
+    from dt_ai.intake.stage_sheet import validate_sheet
+
+    folder = job_dir(job)
+    store = folder / "stage-sheets"
+    if folder != JOBS / job or store.resolve() != store:
+        raise ValueError("Stage sheet job and output store must not be redirected")
+    output = store / uuid.uuid4().hex
+    command = [sys.executable, "-B", "-I", "-X", "utf8", "-m", "dt_ai.cli.agr",
+               "stage-sheet", str(folder), stage, "--out", str(output)]
+    if plan_only:
+        command.append("--plan-only")
+    try:
+        result = subprocess.run(command, cwd=ROOT, stdin=subprocess.DEVNULL,
+                                capture_output=True, timeout=840)
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Shared agr stage-sheet exceeded 840 s; no sheet returned") from exc
+    if result.returncode:
+        diagnostic = (result.stderr or result.stdout).decode("utf-8", "replace").strip()[-3200:]
+        raise ValueError(f"Shared agr stage-sheet failed (exit {result.returncode}): {diagnostic}")
+
+    reported = json.loads(result.stdout)
+    receipt = output / "stage-sheet.receipt.json"
+    png = output / "stage-sheet.png"
+    if (reported["requested_stage"] != stage or Path(reported["receipt"]) != receipt
+            or Path(reported["png"]) != png or receipt.resolve(strict=True) != receipt
+            or png.resolve(strict=True) != png):
+        raise ValueError("Shared agr stage-sheet did not return this call's evidence")
+    data = validate_sheet(folder, reported["stage"], reported["sha256"], receipt=receipt)
+    raw = png.read_bytes()
+    if data != reported or hashlib.sha256(raw).hexdigest() != data["sha256"]:
+        raise ValueError("Stage sheet changed before attachment; show a new sheet")
+    return [TextContent(type="text", text=json.dumps(data, ensure_ascii=False)),
+            ImageContent(type="image", mimeType="image/png", data=base64.b64encode(raw).decode("ascii"))]
+
+
+def record_stage_reply(job, stage, sheet_hash, receipt, session_id, quote):
+    """Operator-only: verify live OpenCode provenance, then use the shared decision writer."""
+    from dt_ai.intake.stage_sheet import stage_decision, validate_sheet
+
+    tool_dir = str(Path(__file__).resolve().parent)
+    if tool_dir not in sys.path:
+        sys.path.append(tool_dir)
+    from opencode_decision import verify_stage_reply
+
+    folder = job_dir(job)
+    store = folder / "stage-sheets"
+    receipt = Path(os.path.abspath(receipt))
+    if (folder != JOBS / job or receipt.parent.parent != store
+            or not re.fullmatch(r"[0-9a-f]{32}", receipt.parent.name)
+            or receipt.name != "stage-sheet.receipt.json" or receipt.resolve(strict=True) != receipt):
+        raise ValueError("Use the original stage sheet receipt in this job's MCP output directory")
+    data = validate_sheet(folder, stage, sheet_hash, receipt=receipt)
+    try:
+        text = verify_stage_reply(session_id, quote, data, job, ROOT)
+    except (KeyError, TypeError) as exc:
+        raise ValueError("Unexpected OpenCode session export format; no decision recorded") from exc
+    return stage_decision(folder, stage, sheet_hash, text, who=os.getlogin(), session=session_id,
+                          source="opencode", receipt=receipt)
+
+
 @mcp.tool()
 def propose(job: str, source: str, scenario: str, pilot: str, parts_list: dict, export_fbx: bool = False) -> dict:
     """Save the proposed bounded pilot and a complete AGR PartsList. Inspect the FBX and agree the product first. Read schemas/PartsList.schema.json as needed. Set export_fbx only for an explicitly requested pilot FBX; it is included in the approved scope. Does not authorize production."""
@@ -1167,6 +1239,21 @@ def accept_wall_plan(job, expected, picture_sha, session_id, quote, message_id=N
 if __name__ == "__main__":
     if len(sys.argv) == 1:
         mcp.run()
+    elif sys.argv[1] == "record-stage-reply":
+        parser = argparse.ArgumentParser(prog="agr_workflow.py record-stage-reply")
+        parser.add_argument("job")
+        parser.add_argument("stage", choices=["0", "3", "readback"])
+        parser.add_argument("--sheet", required=True)
+        parser.add_argument("--receipt", required=True)
+        parser.add_argument("--session", required=True)
+        parser.add_argument("--quote", required=True, help="Verbatim reply the operator sent to the inline sheet")
+        command = parser.parse_args(sys.argv[2:])
+        try:
+            result = record_stage_reply(command.job, command.stage, command.sheet, command.receipt,
+                                        command.session, command.quote)
+        except (OSError, ValueError) as exc:
+            parser.exit(2, f"ERROR: {exc}\n")
+        print(json.dumps(result, ensure_ascii=True))
     else:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("action", choices=["approve", "decline", "accept-parts", "accept-wall-plan"])
