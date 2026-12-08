@@ -153,6 +153,11 @@
     },
     {
       "action": "tool.use",
+      "resource": "agrpilot_stage_sheet:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
       "resource": "agrpilot_elevation_bands:*",
       "effect": "allow"
     },

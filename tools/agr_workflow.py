@@ -1,5 +1,6 @@
 """Project-local AGR workflow MCP. Approval is deliberately a separate human action."""
 import argparse
+import base64
 import hashlib
 import io
 import json
@@ -727,6 +728,50 @@ def measure_fbx_selected(source: str, index_file: str, model_ids: list[str]) -> 
             "index": report["index"], "frame": frame, "coverage": scope, "objects": objects,
             "measurement_file": str(output), "measurement_sha256": hashlib.sha256(raw).hexdigest(),
             "reader_commit": revision, "step0_accepted": False}
+
+
+@mcp.tool(structured_output=False)
+def stage_sheet(job: str, stage: Literal["0", "3", "readback"],
+                plan_only: bool = False) -> list[TextContent | ImageContent]:
+    """Show the shared AGR stage sheet inline; never records approval.
+
+    Use a local job with stage-sheet.json prepared for the authorized source copy.
+    The pilot CLI consumes that configuration unchanged. Ask about the returned stage,
+    exact SHA and reply options in this session; do not substitute parts_preview.
+    """
+    from dt_ai.intake.stage_sheet import validate_sheet
+
+    folder = job_dir(job)
+    store = folder / "stage-sheets"
+    if folder != JOBS / job or store.resolve() != store:
+        raise ValueError("Stage sheet job and output store must not be redirected")
+    output = store / uuid.uuid4().hex
+    command = [sys.executable, "-B", "-I", "-X", "utf8", "-m", "dt_ai.cli.agr",
+               "stage-sheet", str(folder), stage, "--out", str(output)]
+    if plan_only:
+        command.append("--plan-only")
+    try:
+        result = subprocess.run(command, cwd=ROOT, stdin=subprocess.DEVNULL,
+                                capture_output=True, timeout=840)
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Shared agr stage-sheet exceeded 840 s; no sheet returned") from exc
+    if result.returncode:
+        diagnostic = (result.stderr or result.stdout).decode("utf-8", "replace").strip()[-3200:]
+        raise ValueError(f"Shared agr stage-sheet failed (exit {result.returncode}): {diagnostic}")
+
+    reported = json.loads(result.stdout)
+    receipt = output / "stage-sheet.receipt.json"
+    png = output / "stage-sheet.png"
+    if (reported["requested_stage"] != stage or Path(reported["receipt"]) != receipt
+            or Path(reported["png"]) != png or receipt.resolve(strict=True) != receipt
+            or png.resolve(strict=True) != png):
+        raise ValueError("Shared agr stage-sheet did not return this call's evidence")
+    data = validate_sheet(folder, reported["stage"], reported["sha256"], receipt=receipt)
+    raw = png.read_bytes()
+    if data != reported or hashlib.sha256(raw).hexdigest() != data["sha256"]:
+        raise ValueError("Stage sheet changed before attachment; show a new sheet")
+    return [TextContent(type="text", text=json.dumps(data, ensure_ascii=False)),
+            ImageContent(type="image", mimeType="image/png", data=base64.b64encode(raw).decode("ascii"))]
 
 
 @mcp.tool()
