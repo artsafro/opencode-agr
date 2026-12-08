@@ -1,6 +1,7 @@
 """Project-local AGR workflow MCP. Approval is deliberately a separate human action."""
 import argparse
 import base64
+import ctypes
 import hashlib
 import io
 import json
@@ -13,7 +14,8 @@ import sys
 import tempfile
 import uuid
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
+from ctypes import wintypes
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -730,23 +732,165 @@ def measure_fbx_selected(source: str, index_file: str, model_ids: list[str]) -> 
             "reader_commit": revision, "step0_accepted": False}
 
 
+SHEET_INPUT = "stage-sheet-input.json"
+SHEET_DUMP = "stage-sheet-dump.json"
+SHEET_CONFIG = "stage-sheet.json"
+
+
+def _pin_sheet_file(stack, path):
+    # The subprocess reads the same ordinary files. Deny writes and replacement until it exits.
+    if not path.is_file() or path.resolve() != path or path.stat().st_nlink != 1:
+        raise ValueError(f"Stage-sheet input {path.name} is missing or linked; stage an ordinary verified copy")
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    create = kernel.CreateFileW
+    create.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                       wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
+    create.restype = wintypes.HANDLE
+    # GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING
+    handle = create(str(path), 0x80000000, 1, None, 3, 0, None)
+    if handle == ctypes.c_void_p(-1).value:
+        raise ValueError(f"Cannot pin {path.name}; close its writer and retry") from ctypes.WinError(ctypes.get_last_error())
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    stack.callback(kernel.CloseHandle, handle)
+    if path.resolve(strict=True) != path or path.stat().st_nlink != 1:
+        raise ValueError(f"Stage-sheet input {path.name} changed or is linked; restage the verified copy")
+
+
+def _stage_sheet_input(stack, folder, source):
+    """Read the operator-staged envelope, not claims or a receipt path supplied by the model."""
+    from dt_ai.core.io import read_json
+
+    try:
+        copy = source_file(source)
+    except OSError as exc:
+        raise ValueError("FBX copy not available; stage an existing FBX in this project's inputs folder") from exc
+    inputs = ROOT / "inputs"
+    if inputs.resolve() != inputs or not copy.is_relative_to(inputs) or ROOT / source != copy:
+        raise ValueError("Stage-sheet bootstrap requires an ordinary FBX copy in this project's inputs folder")
+    receipt, dump = folder / SHEET_INPUT, folder / SHEET_DUMP
+    for path in (receipt, dump, copy):
+        _pin_sheet_file(stack, path)
+    raw = receipt.read_bytes()
+    try:
+        scope = read_json(raw)
+    except ValueError as exc:
+        raise ValueError(f"Invalid trusted stage-sheet input: {exc}; ask the intake owner to restage it") from exc
+
+    expected = {"schema", "source_sha256", "dump_sha256", "section", "floor_z_m", "coverage", "scope_evidence"}
+    if not isinstance(scope, dict) or not scope:
+        raise ValueError("Missing trusted stage-sheet input; ask the intake owner for a verified scope receipt")
+    if scope.keys() != expected:
+        raise ValueError(f"Missing or unknown trusted stage-sheet input fields: {sorted(expected ^ scope.keys())}; restage the receipt")
+    if scope["schema"] != "opencode-stage-sheet-input/1":
+        raise ValueError("Unsupported stage-sheet input schema; use a trusted full dump or wait for Pilot #2339")
+    for key in ("section", "scope_evidence"):
+        if not isinstance(scope[key], str) or not scope[key].strip():
+            raise ValueError(f"Unverified {key}; obtain explicit section and datum evidence from the intake owner")
+    if scope["coverage"] != "complete-section-at-floor-z":
+        raise ValueError("Unconfirmed coverage; have the intake owner verify the entire section at the stated floor Z")
+    z = scope["floor_z_m"]
+    if (not isinstance(z, list) or len(z) != 2
+            or any(type(v) not in (int, float) or not -sys.float_info.max <= v <= sys.float_info.max for v in z)
+            or z[0] >= z[1]):
+        raise ValueError("Invalid floor_z_m; obtain two finite and strictly ordered world-Z marks in metres")
+    for role, path in (("source", copy), ("dump", dump)):
+        if scope[f"{role}_sha256"] != sha(path):
+            raise ValueError(f"Stage-sheet {role} SHA-256 mismatch; restage the intake receipt for these exact bytes")
+    # The OpenCode stdio launcher need not inherit WINDIR (Pillow's font search).
+    font = Path(os.environ["SystemRoot"]) / "Fonts" / "arial.ttf"
+    if not font.is_file():
+        raise ValueError("Arial with Cyrillic is unavailable; ask the workstation operator to restore the system font")
+    config = {"source": str(copy), "dump": dump.name, "floor_z_m": z, "font": str(font)}
+    data = json.dumps(config, ensure_ascii=False, indent=2, allow_nan=False).encode()
+    return config, data, scope, hashlib.sha256(raw).hexdigest()
+
+
+def _prepare_stage_sheet(folder, source):
+    from dt_ai.intake import stage_sheet as owner
+
+    target = folder / SHEET_CONFIG
+    if os.path.lexists(target):
+        raise ValueError("Bootstrap will not replace stage-sheet.json; keep the prior job or stage a new version")
+    with ExitStack() as stack:
+        config, raw, scope, input_sha = _stage_sheet_input(stack, folder, source)
+        # Reuse the shared Step 0 preflight with the dump explicitly present (no Blender path).
+        paths = {"source": Path(config["source"]), "dump": folder / SHEET_DUMP, "rules": owner.sp.DEFAULT_RULES}
+        try:
+            owner._census(owner.Config.model_validate(config), paths, {"source": scope["source_sha256"]}, folder, None)
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ValueError(f"Shared stage-sheet rejected the trusted dump; ask the intake owner to replace it: {exc}") from exc
+        with tempfile.TemporaryDirectory(prefix=".stage-bootstrap-", dir=folder) as scratch:
+            pending = Path(scratch) / SHEET_CONFIG
+            with pending.open("xb") as handle:
+                handle.write(raw)
+            try:
+                os.rename(pending, target)  # Windows rename cannot overwrite a concurrent writer.
+            except FileExistsError as exc:
+                raise ValueError("Bootstrap will not replace stage-sheet.json; use a new job version") from exc
+    return {"status": "prepared", "config": str(target), "config_sha256": hashlib.sha256(raw).hexdigest(),
+            "input_sha256": input_sha, "scope": scope, "step0_accepted": False}
+
+
+def _uses_sheet_bootstrap(folder):
+    from dt_ai.core.io import read_json
+
+    if any(os.path.lexists(folder / name) for name in (SHEET_INPUT, SHEET_DUMP)):
+        return True
+    try:
+        config = read_json((folder / SHEET_CONFIG).read_bytes())
+    except (FileNotFoundError, ValueError):
+        return False  # Let the original CLI diagnose missing/malformed manual config.
+    return isinstance(config, dict) and config.get("dump") == SHEET_DUMP
+
+
 @mcp.tool(structured_output=False)
 def stage_sheet(job: str, stage: Literal["0", "3", "readback"],
-                plan_only: bool = False) -> list[TextContent | ImageContent]:
+                plan_only: bool = False, prepare_source: str | None = None) -> list[TextContent | ImageContent]:
     """Show the shared AGR stage sheet inline; never records approval.
 
-    Use a local job with stage-sheet.json prepared for the authorized source copy.
-    The pilot CLI consumes that configuration unchanged. Attach only this one sheet in
+    For a new Step 0 job, use stage="0" and prepare_source with the authorized local FBX copy.
+    The intake owner must stage verified input and dump files in the job first. Bootstrap only
+    writes the new config and returns text, not a picture or a decision. Call again without
+    prepare_source and with plan_only=true to show its scoped plan without a full import.
+    Existing manually prepared configs still go to the shared CLI unchanged. Attach only this one sheet in
     the turn. Ask about the returned stage and reply options in this session and put
     AGR_STAGE_SHEET_SHA256: <returned sha256> on its own plain-text line in the question.
     Do not substitute parts_preview or ask for a decision if the picture was not shown.
     """
-    from dt_ai.intake.stage_sheet import validate_sheet
-
     folder = job_dir(job)
     store = folder / "stage-sheets"
     if folder != JOBS / job or store.resolve() != store:
         raise ValueError("Stage sheet job and output store must not be redirected")
+    if prepare_source is not None:
+        if stage != "0" or plan_only:
+            raise ValueError('Bootstrap only prepares Step 0; use stage="0", prepare_source, and omit plan_only')
+        data = _prepare_stage_sheet(folder, prepare_source)
+        return [TextContent(type="text", text=json.dumps(data, ensure_ascii=False))]
+
+    with ExitStack() as stack:
+        bound = None
+        if _uses_sheet_bootstrap(folder):
+            from dt_ai.core.io import read_json
+
+            if not plan_only or stage == "readback":
+                raise ValueError('For bootstrapped jobs use stage="0" or "3" with plan_only=true; no full import')
+            target = folder / SHEET_CONFIG
+            _pin_sheet_file(stack, target)
+            current = target.read_bytes()
+            stored = read_json(current)
+            if not isinstance(stored, dict) or not isinstance(stored.get("source"), str):
+                raise ValueError("Invalid bootstrapped config; stage a new verified job")
+            _, raw, scope, _ = _stage_sheet_input(stack, folder, stored["source"])
+            if current != raw:
+                raise ValueError("Bootstrapped config does not match the trusted input; stage a new job version")
+            bound = {"source": scope["source_sha256"], "dump": scope["dump_sha256"],
+                     "config": hashlib.sha256(raw).hexdigest()}
+        return _render_stage_sheet(folder, store, stage, plan_only, bound)
+
+
+def _render_stage_sheet(folder, store, stage, plan_only, bound):
+    from dt_ai.intake.stage_sheet import validate_sheet
+
     output = store / uuid.uuid4().hex
     command = [sys.executable, "-B", "-I", "-X", "utf8", "-m", "dt_ai.cli.agr",
                "stage-sheet", str(folder), stage, "--out", str(output)]
@@ -770,7 +914,8 @@ def stage_sheet(job: str, stage: Literal["0", "3", "readback"],
         raise ValueError("Shared agr stage-sheet did not return this call's evidence")
     data = validate_sheet(folder, reported["stage"], reported["sha256"], receipt=receipt)
     raw = png.read_bytes()
-    if data != reported or hashlib.sha256(raw).hexdigest() != data["sha256"]:
+    if (data != reported or hashlib.sha256(raw).hexdigest() != data["sha256"]
+            or (bound and any(data["inputs"].get(role) != digest for role, digest in bound.items()))):
         raise ValueError("Stage sheet changed before attachment; show a new sheet")
     return [TextContent(type="text", text=json.dumps(data, ensure_ascii=False)),
             ImageContent(type="image", mimeType="image/png", data=base64.b64encode(raw).decode("ascii"))]
