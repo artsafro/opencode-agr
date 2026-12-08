@@ -178,7 +178,7 @@ def test_stage3_records_only_the_current_verbatim_session_reply(job, monkeypatch
 
     def transcript(shown, bytes_b64, reply=quote):
         return {"info": {"id": session, "location": {"directory": str(ROOT)}}, "messages": [
-            {"type": "user", "id": "msg_request", "text": "Покажи план"},
+            {"type": "user", "id": "msg_request", "text": "Покажи план", "files": []},
             {"type": "assistant", "id": "msg_tool", "finish": "tool-calls", "content": [
                 {"type": "tool", "id": "call_stage_sheet", "name": "agrpilot_stage_sheet", "state": {
                     "status": "completed", "input": {"job": job.name, "stage": "3"}, "content": [
@@ -189,7 +189,7 @@ def test_stage3_records_only_the_current_verbatim_session_reply(job, monkeypatch
             {"type": "assistant", "id": "msg_show", "finish": "stop", "content": [
                 {"type": "text", "text": f"Принимаете этот лист?\nAGR_STAGE_SHEET_SHA256: {shown['sha256']}"},
             ]},
-            {"type": "user", "id": reply_id, "text": reply},
+            {"type": "user", "id": reply_id, "text": reply, "files": []},
         ]}
 
     def snapshot():
@@ -219,10 +219,15 @@ def test_stage3_records_only_the_current_verbatim_session_reply(job, monkeypatch
         "status": "completed", "content": [{"type": "file", "mime": "image/png",
                                             "uri": "data:image/png;base64," + other_png}],
     }})
+    attached_reply = transcript(data, png)
+    attached_reply["messages"][-1]["files"] = [
+        {"source": {"type": "inline"}, "mime": "image/png", "data": other_png},
+    ]
     for label, exported, hint in [
         ("other shown sheet", transcript(other, other_png), "exact outstanding sheet"),
         ("different attached bytes", transcript(data, other_png), "exact outstanding sheet"),
         ("second image in the same turn", substituted, "exact outstanding sheet"),
+        ("reply with another sheet attached", attached_reply, "plain-text reply without attachments"),
         ("different verbatim reply", transcript(data, png, "Отклоняю"), "verbatim user reply"),
     ]:
         with subtests.test(label):
@@ -242,7 +247,12 @@ def test_stage3_records_only_the_current_verbatim_session_reply(job, monkeypatch
     assert not current_gate1(job, data["sha256"], receipt=data["receipt"])
 
     before = snapshot()
-    monkeypatch.setattr(opencode_decision, "export_session", lambda *_: transcript(other, other_png))
-    with pytest.raises(ValueError, match="exact outstanding sheet"):
-        record()
-    assert snapshot() == before
+    for label, exported, hint in [
+        ("other shown sheet after valid reply", transcript(other, other_png), "exact outstanding sheet"),
+        ("reply with another sheet after valid reply", attached_reply, "plain-text reply without attachments"),
+    ]:
+        with subtests.test(label):
+            monkeypatch.setattr(opencode_decision, "export_session", lambda *_, d=exported: d)
+            with pytest.raises(ValueError, match=hint):
+                record()
+            assert snapshot() == before

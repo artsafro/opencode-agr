@@ -33,9 +33,14 @@ def verify_stage_reply(session_id, quote, data, job, root):
 
     dialogue = [m for m in session["messages"] if m["type"] in {"user", "assistant", "synthetic", "shell"}]
     users = [i for i, m in enumerate(dialogue) if m["type"] == "user"]
-    if len(users) < 2 or not quote.strip() or dialogue[users[-1]].get("text") != quote:
+    if len(users) < 2 or not quote.strip():
         raise ValueError("Expected the latest verbatim user reply in the OpenCode session")
     first, last = users[-2:]
+    reply = dialogue[last]
+    if reply.get("text") != quote:
+        raise ValueError("Expected the latest verbatim user reply in the OpenCode session")
+    if reply.get("files", []) != []:
+        raise ValueError("Expected a plain-text reply without attachments in the OpenCode session")
     turn = dialogue[first + 1:last]
     mismatch = "Expected one exact outstanding sheet with its inline PNG and question in the OpenCode session"
     if not turn or any(m["type"] != "assistant" for m in turn) or turn[-1].get("finish") != "stop":
@@ -76,7 +81,7 @@ def verify_stage_reply(session_id, quote, data, job, root):
         raise ValueError(mismatch) from exc
     if not matches:
         raise ValueError(mismatch)
-    return dialogue[last]["text"]
+    return reply["text"]
 
 
 def verify_chat_decision(session_id, quote, image_path, root):
