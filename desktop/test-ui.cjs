@@ -51,7 +51,7 @@ async function test(dir){
         Toast:{Success:()=>{},Info:()=>{},Error:()=>assert.fail("Unexpected error toast")},Notifications:{Notify:x=>notices.push(x)}
     }
     const ctx={GetService:x=>svc[x],AddPanel:p=>ctrl[p.id]=p,AddSlot:p=>ctrl[p.id]=p,AddCommand:()=>{},CreateSignal:signal}
-    const settings={setInterval:()=>{},task:{defer:f=>setImmediate(f),spawn:f=>f(),delay:()=>{}},require:n=>n.includes("plugin")?{defineWindow:f=>f(ctx)}:n.includes("ui")?ui:metrics}
+    const settings={setInterval:()=>{},task:{defer:f=>setImmediate(f),spawn:f=>f(),delay:()=>{}},require:n=>n.includes("plugin")?{defineWindow:f=>f(ctx)}:n.includes("ui")?ui:n==="./studio"?require("./plugins/contour-panel/studio"):metrics}
     for(const name of ["contour-projects","contour-panel"])vm.runInNewContext(fs.readFileSync(path.join(base,name,"init.js"),"utf8"),{module:{},...settings})
     const render=k=>ctrl[k].render({Handler:f=>f},{})
     const click=(key,k="objects")=>{const node=find(render(k),key);assert(node,key);node.p.onPress()}

@@ -1,7 +1,7 @@
 id = "contour-panel"
 name = "Контуры OpenCode"
-version = "1.1.1"
+version = "1.2.0"
 contract = "1.22"
-description = "AGR и MaxViz • активность, история, чекпоинты, контекст, MCP и репозиторий"
+description = "AGR и MaxViz • файлы, галерея, паспорт, память, субагенты и монитор работы"
 entry = "init.js"
 capabilities = []

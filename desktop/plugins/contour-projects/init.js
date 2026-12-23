@@ -255,6 +255,9 @@ module.exports=plugin.defineWindow(ctx=>{
                     icon(folded?"chevron-right":"chevron-down","text-weak",11),icon("folder",project?c:"text-weak",14),txt(name,project?"text-chrome":"text-weak",12,true),ui.spacer({grow:1}),txt(String(f.sessions.length),"text-weak",11)
                 ])
                 const head=[groupRow]
+                if(project&&contains&&filter!=="archive")head.push(small("passport-"+fkey,"Паспорт и память объекта","file-document",()=>{
+                    layout.OpenPanel("contour-panel:object")
+                }))
                 if(project&&filter!=="archive")head.push(small("draft-"+fkey,"Новый чат по объекту "+name,"plus",()=>layout.OpenDraft({directory:g.dir,prompt:"Проект «"+project+"». "})))
                 rows.push(ui.row({w:"full",align:"center",pr:project?0:8},head))
                 if(folded)continue

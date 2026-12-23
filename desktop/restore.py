@@ -82,7 +82,7 @@ def build(paths):
         if not repo.is_dir():
             print(name, "Reference repository missing:", repo)
     for src in (SOURCE / "plugins").glob("*/*"):
-        if src.is_file() and src.name in ("plugin.toml", "init.js", "metrics.js"):
+        if src.is_file() and src.name in ("plugin.toml", "init.js", "metrics.js", "studio.js"):
             plan[ROAMING / "rune-opencode.stable/plugins" / src.parent.name / src.name] = render(src, paths)
     plan[LOCAL / "OpenCode-Mnemos/mnemos_oc.py"] = render(SOURCE / "shared/mnemos_oc.py", paths)
     return plan, optional, dirs

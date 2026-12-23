@@ -54,11 +54,29 @@ function contextRows(rows,u,s,model){
         cost.push(line("Из кеша на последнем шаге",pct(cache.cacheRead,cache.input+cache.cacheRead+cache.cacheWrite)+" %"))
     if(cost.length>1)rows.push(section(cost))
 }
+const studioModule=require("./studio")
 function monitor(ctx,env){
     const {Sessions,Server,Layout,Workspace,changed,eligible}=env
     const system=ctx.GetService("System"),timeline=ctx.GetService("Timeline"),toast=ctx.GetService("Toast")
     let active="",feed=digest([]),more="",loading=false,err="",serial=0,signalAt=0,opAt=0
     let updated=0,job=null,op=null,busy=false,olderRows=[],opKey="",version=0,page="now",scope="all",lastRender=0
+    const makeStudio=go=>studioModule.controller(ctx,{ui,sub,section,line,heading,text,tiny,button,panelRow,stamp,preview,elapsed,blue,amber,mint,red,changed,
+        go,spawn:f=>task.defer(()=>task.spawn(f))})
+    const studio=makeStudio(k=>{page=k;changed.Fire()})
+    let objectPage="passport"
+    const objectView=makeStudio(k=>{objectPage=k;changed.Fire()})
+    ctx.AddPanel({id:"object",title:"Объект",icon:"file-document",launcher:false,
+        onFocus:()=>{objectPage="passport";objectView.refresh(objectPage);changed.Fire()},
+        render:(view,props)=>{
+            changed.Version()
+            const s=Sessions.Routed(),items=[]
+            if(!eligible(s)||props.sessionId&&props.sessionId!==s.id)return text("Откройте чат объекта.")
+            objectView.render(view,s,objectPage,items,props.width)
+            return ui.col({w:"full",h:"full",pad:12,gap:9},[
+                ui.row({w:"full",gap:3},[...([["passport","Паспорт"],["files","Файлы"],["gallery","Галерея"]].map(([k,n])=>sub(view,"obj-"+k,n,objectPage===k,()=>{objectPage=k;changed.Fire()}))),
+                    button("obj-sync","Обновить",view.Handler(()=>objectView.refresh(objectPage)))]),
+                ui.col({key:"object-body-"+objectPage+s.id,w:"full",grow:1,minH:0,shrink:true,scrollY:true,gap:9},items)])
+        }})
     function reset(s){
         active=eligible(s)?s.id:"";serial++;feed=digest([]);more="";olderRows=[];job=null;op=null
         opKey="";opAt=0;signalAt=0;loading=false;err="";updated=0;version=s?.messagesVersion||0;busy=!!s?.busy
@@ -118,6 +136,7 @@ function monitor(ctx,env){
     reset(Sessions.Routed())
     setInterval(()=>{
         if(!active||!visible())return
+        studio.tick(page)
         if(busy||!updated){if(Date.now()-updated>=3500)refresh();changed.Fire()}
     },2000)
     function jump(s,id){if(!timeline.ScrollToMessage(s.id,id,{highlight:true}))toast.Info("Не удалось перейти к сообщению")}
@@ -178,16 +197,20 @@ function monitor(ctx,env){
         }
     }
     return {
-        refresh,
+        refresh:()=>{refresh();studio.refresh(page)},
+        show:k=>{page=k;changed.Fire()},
         page:()=>page,
         model:()=>feed.model,
-        nav(view,s,rows){
+        nav(view,s,rows,width){
             lastRender=Date.now()
             if(s.id!==active||(!updated&&!loading&&!err))task.defer(()=>{if(s.id!==active)reset(Sessions.Routed());refresh()})
-            const tabs=[["now","Сейчас"],["history","История"],["context","Контекст"],["tools","MCP"]]
-            rows.push(ui.row({w:"full",align:"center",gap:2},tabs.map(([k,n])=>sub(view,"panel-"+k,n,page===k,()=>{
+            for(const tabs of [
+                [["now","Сейчас"],["history","История"],["context","Контекст"],["tools","MCP"]],
+                [["files","Файлы"],["gallery","Галерея"],["passport","Паспорт"],["agents","Агенты"]]
+            ])rows.push(ui.row({w:"full",align:"center",gap:2},tabs.map(([k,n])=>sub(view,"panel-"+k,n,page===k,()=>{
                 page=k;changed.Fire();if(Date.now()-updated>5000)refresh()
             }))))
+            studio.render(view,s,page,rows,width)
             if(page==="now")activity(view,s,rows)
             if(page==="history")history(view,s,rows)
         }
@@ -231,6 +254,8 @@ module.exports=plugin.defineWindow(ctx=>{
     refresh(Sessions.Routed());
     const hidden=()=>!eligible(Sessions.Routed());
     ctx.AddCommand({id:"panel",title:"Контур • папка, репозиторий и MCP",slash:{name:"contour"},requiresSession:true,hidden,run:open});
+    ctx.AddCommand({id:"passport",title:"Контур • паспорт и память объекта",requiresSession:true,hidden,
+        run:()=>{dash.show("passport");open()}})
     ctx.AddCommand({id:"clear",title:"Чистый чат в этой папке",description:"Предыдущий чат останется в истории",slash:{name:"clear"},requiresSession:true,hidden,
         run:()=>{const s=Sessions.Routed();if(eligible(s)) Layout.NewDraft(s.directory);}});
     ctx.AddSlot({id:"entry",at:"session.header",order:8,render:(view,props)=>{
@@ -250,7 +275,7 @@ module.exports=plugin.defineWindow(ctx=>{
                 heading(pathKey(s.directory).endsWith("-agr")?"AGR  /  Цифровые двойники":"MaxViz  /  Визуализация"),
                 button("contour-sync","Обновить",view.Handler(()=>{epoch++;refresh(s);dash.refresh();changed.Fire();}))
             ]));
-            dash.nav(view,s,rows)
+            dash.nav(view,s,rows,props.width)
             if(dash.page()==="context"||dash.page()==="tools"){
                 const stat=Server.Resource("/api/experimental/session/"+s.id+"/context/usage",key);
                 const list=dash.page()==="tools"?Server.Resource("/api/mcp?location%5Bdirectory%5D="+Server.EncodeUri(s.directory),key):{};
@@ -302,7 +327,7 @@ module.exports=plugin.defineWindow(ctx=>{
 
                 }
             }
-            const fixed=dash.page()==="history"?3:2
+            const fixed=dash.page()==="history"?4:3
             return ui.col({w:"full",h:"full",pad:12,gap:9},[
                 ...rows.slice(0,fixed),
                 ui.col({key:"contour-content-"+dash.page()+"-"+s.id,w:"full",grow:1,minH:0,shrink:true,scrollY:true,gap:9},rows.slice(fixed))
