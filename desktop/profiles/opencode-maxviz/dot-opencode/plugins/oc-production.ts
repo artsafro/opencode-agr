@@ -2,6 +2,7 @@ import { Plugin } from "@opencode/plugin"
 import { Tool } from "@opencode/plugin/effect"
 import path from "node:path"
 import fs from "node:fs"
+import { createHash } from "node:crypto"
 
 const primaryRead=new Set(["maxdev_list_max_instances", "maxdev_select_max_instance", "maxdev_get_selected_max_instance", "maxdev_release_max_instance", "maxdev_query_scene", "maxdev_get_bridge_status", "maxdev_get_instances", "maxdev_get_dependencies", "maxdev_resolve_node_refs", "maxdev_get_hierarchy", "maxdev_get_object_properties", "maxdev_analyze_node_orientation", "maxdev_inspect_mesh", "maxdev_geometry_qa", "maxdev_contact_check", "maxdev_inspect_curve", "maxdev_get_materials", "maxdev_get_material_slots", "maxdev_inspect_material_network", "maxdev_material_roles", "maxdev_inspect_object", "maxdev_inspect_properties", "maxdev_inspect_modifier_properties", "maxdev_inspect_plugin_class", "maxdev_inspect_plugin_instance", "maxdev_get_plugin_manifest", "maxdev_lighting_capabilities", "maxdev_inspect_lights", "maxdev_get_railclone_output", "maxdev_get_camera_sequence"])
 const primaryChange=n=>n.startsWith('maxdev_')&&!primaryRead.has(n)
@@ -92,6 +93,72 @@ function note(s,n,kind,version){
         save(file,JSON.stringify(items))
     }catch{}
 }
+// Keep offsets and newlines. Quoted identifiers are legal even for keywords.
+// The marker for string literals cannot be mistaken for a MAXScript identifier.
+function mxTokens(src){
+    return src.replace(/@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|--[^\n]*|\/\*[\s\S]*?\*\//g,x=>{
+        const blank=x.replace(/[^\r\n]/g," ")
+        return /^@?"/.test(x)?"§"+blank.slice(1):blank
+    })
+}
+const mxTips={
+    mxs_reserved:"fn и function — ключевые слова. Для имени файла используй fileName, переименуй переменную во всех обращениях.",
+    mxs_eof:"readLine не возвращает undefined в конце FileStream. Проверь открытие, читай внутри while not (eof fh) do (local line = readLine fh) и закрой поток также при ошибке.",
+    mxs_array:"Массив нельзя вызывать как функцию. Вместо (items names join:...) пройди for item in items do (…) и собери имена по item.name с явным разделителем.",
+    mxs_bool:"Сравнение даёт Boolean. Для текста используй ((value != undefined) as string).",
+    mxs_script:"Ошибка MAXScript. Сверь место сбоя и типы на минимальном примере. Исправь код до повторного вызова."
+}
+function maxDiagnostics(src){
+    const text=mxTokens(src), hits=[]
+    function add(kind,index){
+        if(!hits.some(x=>x.kind===kind))hits.push({kind,line:text.slice(0,index).split("\n").length})
+    }
+    const reserved=/\b(?:for|local|global|fn|function)\s+(?:fn|function)\b/i.exec(text)
+    if(reserved)add("mxs_reserved",reserved.index)
+    // Match the unsafe sentinel loop, not every readLine (including .NET ReadLine()).
+    const sentinel=/\b([a-z_]\w*)\s*=\s*\(?\s*readLine\s+([a-z_]\w*)\b[ \t)]*(?:;|\r?\n)\s*while\s*\(?\s*\1\s*!=\s*undefined\s*\)?\s*do\b/i.exec(text)
+    if(sentinel)add("mxs_eof",sentinel.index)
+    const arrayCall=/\(\s*([a-z_]\w*)\s+names?\s+join\s*:/i.exec(text)
+    if(arrayCall&&new RegExp("\\b"+arrayCall[1]+"\\s*=\\s*#\\s*\\(","i").test(text))add("mxs_array",arrayCall.index)
+    const bool=/§\s*\+\s*\(\s*[\w.]+[ \t]*(?:!=|==|>=|<=|>|<)[ \t]*(?:[\w.]+|§)\s*\)(?!\s*as\b)/i.exec(text)
+    if(bool)add("mxs_bool",bool.index)
+    return hits.sort((a,b)=>a.line-b.line)
+}
+function mxError(msg){
+    if(/read past end of file/i.test(msg))return "mxs_eof"
+    if(/at function, expected name/i.test(msg))return "mxs_reserved"
+    if(/call needs function or class,\s*got:\s*(?:#\(|array)/i.test(msg))return "mxs_array"
+    if(/unable to convert:\s*(true|false)\s+to type:\s*string/i.test(msg))return "mxs_bool"
+    if(/MAXScriptError|MAXScript execution failed|-- (?:Syntax|Type|Runtime) error:/i.test(msg))return "mxs_script"
+}
+function jobScript(file,s,base){
+    if(typeof file!=="string"||!path.isAbsolute(file)||!/\.(?:ms|mcr)$/i.test(file)||!safePath(file,s.root,base))return
+    if(!fs.existsSync(file))return
+    const st=fs.lstatSync(file)
+    if(!st.isFile()||st.size>500000)return
+    const buf=fs.readFileSync(file)
+    return buf[0]===255&&buf[1]===254?buf.toString("utf16le"):buf.toString("utf8")
+}
+function mxInspect(code,s,base,fail){
+    const sources=[String(code)]
+    // Inspect literal fileIn targets from this job only. Never evaluate an expression.
+    let complete=true
+    for(const m of mxTokens(sources[0]).matchAll(/\bfileIn\b/gi)){
+        const arg=/^\s*(?:\(\s*)?(?:@"([^"]+)"|"((?:\\.|[^"\\])*)")(?!\s*\+)/i.exec(sources[0].slice(m.index+m[0].length))
+        const literal=arg?.[1]??arg?.[2]?.replace(/\\\\/g,"\\")
+        const body=sources.length<9?jobScript(literal,s,base):undefined
+        if(body===undefined){complete=false;continue}
+        sources.push(body)
+    }
+    for(const [i,src] of sources.entries()){
+        const errors=maxDiagnostics(src)
+        if(errors.length)fail("MAXScript не отправлен в Max. "+(i?"fileIn №"+i+". ":"")+errors.map(x=>"Стр. "+x.line+" · "+mxTips[x.kind]).join(" "),errors[0].kind)
+        const reason=lint(src)
+        if(reason)fail(reason)
+    }
+    if(!complete)return
+    return createHash("sha256").update(JSON.stringify(sources)).digest("hex")
+}
 function lint(src){
     if(!src)return ""
     const code=src.replace(/@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"|--[^\n]*|\/\*[\s\S]*?\*\//g," ")
@@ -131,7 +198,7 @@ export default Plugin.define({
     async setup(ctx){
         const base=ctx.location.directory
         const policy=fs.readFileSync(path.join(base,".opencode","pipeline.md"),"utf8")
-        const diagnostics=new Map()
+        const diagnostics=new Map(), rejectedScripts=new Map()
         const bindings=new Map()
         const consent=new Map()
         const get=async sid=>{
@@ -343,7 +410,7 @@ export default Plugin.define({
         async function precheck(e,n,v,s){
             const sid=e.sessionID
             const fail=(msg,kind="arguments")=>{
-                diagnostics.set(sid,{name:n,tip:msg})
+                diagnostics.set(sid,{name:n,tip:msg,blocked:e.id})
                 note(s,n,kind,selected.get(sid)?.version)
                 deny(msg)
             }
@@ -376,9 +443,9 @@ export default Plugin.define({
                 if(a.length>80||a.length<3||/[\\/<>{}\r\n]|\s{2}|https?:|\.(ms|mse|fbx|max)\b/i.test(a)||/^(?:(?:run|execute|perform)\s+)?(?:custom\s+)?(?:maxscript|script|scene operation|operation|process scene)(?:\s+via\s+maxscript)?$/i.test(a))fail("Назови конкретную операцию в activity на английском, 3–80 символов без путей.")
                 if(v.timeout_ms!==undefined&&(!Number.isInteger(v.timeout_ms)||v.timeout_ms<1000||v.timeout_ms>600000))fail("timeout_ms должен быть целым числом от 1000 до 600000.")
             }
-            if(n==="maxviz_max_run_script_file"&&safePath(v.filePath,s.root,base)&&/\.ms$/i.test(v.filePath)&&fs.existsSync(v.filePath)&&fs.statSync(v.filePath).size<500000)code=fs.readFileSync(v.filePath,"utf8")
-            const reason=lint(String(code))
-            if(reason)fail(reason)
+            if(n==="maxviz_max_run_script_file"&&typeof v.filePath==="string")
+                code=jobScript(path.resolve(base,v.filePath),s,base)??""
+            const fingerprint=code?mxInspect(code,s,base,fail):undefined
             const dir=safeDir(path.join(s.root,"work"))
             const size=Math.max(0,...Object.values(v).filter(Array.isArray).map(x=>x.length))
             const listed=checks.get(sid)?.sceneCount
@@ -388,6 +455,11 @@ export default Plugin.define({
                 if(!b?.verified||b.job!==s.job||!Number.isFinite(Date.parse(b.time))||b.total<Math.max(size,bulkAttach?listed:1)||Date.now()-Date.parse(b.time)>86400000)fail("Сначала замерь пробу на копии и передай проверенный замер в workspace_batch. Не объединяй тысячи объектов по одному.")
             }
             const app=appFor(n),target=app==="max"?(n.startsWith("maxdev_")?current:reserve.get(sid)?.pid):0
+            const scriptKey=fingerprint?JSON.stringify([sid,s.root,target,fingerprint]):undefined
+            if(scriptKey&&rejectedScripts.has(scriptKey)){
+                const why=rejectedScripts.get(scriptKey)
+                fail("Этот MAXScript уже завершился ошибкой. Проверь частичный результат и исправь код. "+mxTips[why],why)
+            }
             const lock=path.join(runDir,app+"-"+target+".json")
             const start=Date.now(),key=tokens(e.id)||String(start)
             const previous=readJson(lock)
@@ -399,7 +471,7 @@ export default Plugin.define({
             }
             try{fs.writeFileSync(lock,JSON.stringify({at:start,key,state:"active"}),{flag:"wx"})}
             catch{fail("Ресурс занят. Не повторяй запись, проверь workspace_progress.","busy")}
-            const rec={app,start,key,lock,tool:n,dir}
+            const rec={app,start,key,lock,tool:n,dir,scriptKey}
             meterOperation(sid,s,start,n)
             rec.timer=setInterval(()=>{if(Date.now()-start<950000)update(rec,"running");else clearInterval(rec.timer)},5000)
             rec.timer.unref?.()
@@ -408,9 +480,22 @@ export default Plugin.define({
         async function postcheck(e,n){
             const v=e.input||{}, sid=e.sessionID
             const raw=body(e.result)||{}, data=raw.result||raw.data||raw
-            const failed=e.status==="error"||raw.ok===false||raw.status==="failed"||raw.status==="error"||!!raw.error
-            const kind=failed?issue(String(e.error?.message||"")+" "+JSON.stringify(raw.error||"")):"returned"
             const rec=pending.get(e.id)
+            const script=/^(?:maxdev_execute_maxscript|maxviz_max_run_script(?:_file)?)$/.test(n)
+            const c=e.result?.content
+            const text=typeof c==="string"?c:Array.isArray(c)?c.find(x=>x.type==="text")?.text:""
+            // Context Mode can truncate a large error and leave only the start of its envelope.
+            const partial=script&&raw.ok===undefined&&/^\s*\{\s*"ok"\s*:\s*false\b/i.test(text||"")
+            const failed=e.status==="error"||raw.ok===false||raw.status==="failed"||raw.status==="error"||!!raw.error||partial
+            const message=String(e.error?.message||"")+" "+(partial?text.slice(0,2000):JSON.stringify(raw.error||""))
+            let kind=failed?issue(message):"returned"
+            if(failed&&script&&!["dialog","uncertain","busy","permission"].includes(kind)){
+                kind=mxError(message)||kind
+                if(rec?.scriptKey&&mxTips[kind]){
+                    rejectedScripts.set(rec.scriptKey,kind)
+                    if(rejectedScripts.size>64)rejectedScripts.delete(rejectedScripts.keys().next().value)
+                }
+            }
             if(rec){
                 clearInterval(rec.timer);pending.delete(e.id)
                 meterStop(sid,rec.start)
@@ -423,7 +508,8 @@ export default Plugin.define({
             }
             const s=await get(sid)
             if(failed){
-                diagnostics.set(sid,{name:n,tip:hints[kind]})
+                if(!rec&&e.id&&diagnostics.get(sid)?.blocked===e.id)return
+                diagnostics.set(sid,{name:n,tip:mxTips[kind]?mxTips[kind]+" Проверь частичные изменения, не повторяй этот код другим мостом.":hints[kind]})
                 note(s,n,kind,selected.get(sid)?.version)
                 if(maxTool(n)&&["uncertain","dialog","busy"].includes(kind)){const t=selected.get(sid);if(t)t.at=0;reserve.delete(sid)}
                 return
