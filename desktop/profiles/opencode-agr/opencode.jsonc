@@ -1,0 +1,2147 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "agr-pilot",
+  "model": "deepseek/deepseek-v4-pro",
+  "media": {
+    "image": {
+      "auto_resize": false,
+      "max_width": 4096,
+      "max_height": 4096,
+      "max_base64_bytes": 8388608
+    }
+  },
+  "mcp": {
+    "timeout": {
+      "startup": 90000,
+      "catalog": 30000,
+      "execution": 900000
+    },
+    "servers": {
+      "maxdev": {
+        "type": "local",
+        "protocol": "legacy",
+        "codemode": false,
+        "command": [
+          "@@HOME_JSON@@\\tools\\3dsmax-mcp\\.venv\\Scripts\\3dsmax-mcp.exe"
+        ],
+        "cwd": "@@HOME_JSON@@\\tools\\3dsmax-mcp",
+        "environment": {
+          "MCP_TOOL_PROFILE": "full"
+        }
+      },
+      "agrcore": {
+        "type": "local",
+        "protocol": "legacy",
+        "codemode": false,
+        "command": [
+          "@@PILOT_POSIX@@/.venv/Scripts/python.exe",
+          "-B",
+          "-P",
+          "-m",
+          "dt_ai.cli.core_mcp"
+        ],
+        "cwd": "@@PILOT_POSIX@@",
+        "environment": {
+          "PYTHONUTF8": "1",
+          "AGR_BLENDER": "{env:DT_BLENDER}",
+          "DT_BLENDER": "{env:DT_BLENDER}",
+          "AGR_SCENE_BLENDER": "{env:DT_BLENDER}",
+          "AGR_INTAKE_ROOT": "@@ROOT_JSON@@\\opencode-agr"
+        }
+      },
+      "agrtools": {
+        "type": "local",
+        "protocol": "legacy",
+        "codemode": false,
+        "command": [
+          "@@PILOT_POSIX@@/.venv/Scripts/python.exe",
+          "-B",
+          "-P",
+          "-m",
+          "agr_mcp.server"
+        ],
+        "cwd": "@@PILOT_POSIX@@",
+        "environment": {
+          "PYTHONUTF8": "1",
+          "AGR_BLENDER": "{env:DT_BLENDER}",
+          "DT_BLENDER": "{env:DT_BLENDER}",
+          "AGR_SCENE_BLENDER": "{env:DT_BLENDER}",
+          "AGR_MCP_UNSAFE": "0",
+          "AGR_MCP_MAX_PID": ""
+        }
+      },
+      "workspace": {
+        "type": "local",
+        "protocol": "legacy",
+        "codemode": false,
+        "command": [
+          "@@LOCAL_JSON@@\\OpenCode-Mnemos\\venv\\Scripts\\python.exe",
+          "-BI",
+          "-X",
+          "utf8",
+          "@@ROOT_JSON@@\\opencode-agr\\.opencode\\workspace.py"
+        ],
+        "cwd": "@@ROOT_JSON@@\\opencode-agr",
+        "environment": {
+          "WORK_MODE": "AGR",
+          "WORK_REFERENCE": "@@PILOT_JSON@@",
+          "OC_WORKSPACE": "@@ROOT_JSON@@\\opencode-agr",
+          "OC_STORE": "@@LOCAL_JSON@@\\OpenCode-Mnemos\\stores\\opencode-agr",
+          "OC_CONTOUR": "opencode-agr",
+          "OC_ADAPTER": "@@LOCAL_JSON@@\\OpenCode-Mnemos\\mnemos_oc.py",
+          "OC_WORKSPACE_BUILD": "6f946b78c9cf10"
+        }
+      },
+      "maxviz": {
+        "type": "local",
+        "protocol": "legacy",
+        "codemode": false,
+        "command": [
+          "@@HOME_JSON@@\\tools\\max-ultra-mcp\\runtime\\win-x64\\node.exe",
+          "@@HOME_JSON@@\\tools\\max-ultra-mcp\\core\\server.js",
+          "--stdio"
+        ],
+        "cwd": "@@HOME_JSON@@\\tools\\max-ultra-mcp",
+        "environment": {
+          "MAX_ULTRA_MCP_TOOL_PROFILE": "full"
+        }
+      },
+      "blender": {
+        "type": "local",
+        "protocol": "legacy",
+        "codemode": false,
+        "command": [
+          "@@LOCAL_JSON@@\\LaptopKit\\GitHub-plugins\\Blender-MCP-venv\\Scripts\\python.exe",
+          "-BI",
+          "@@ROOT_JSON@@\\opencode-agr\\.opencode\\blender_stdio.py",
+          "--transport",
+          "stdio"
+        ],
+        "cwd": "@@ROOT_JSON@@\\opencode-agr",
+        "environment": {
+          "BLENDER_PATH": "@@LOCAL_JSON@@\\Programs\\Blender\\blender-5.2.5-windows-x64\\blender.exe",
+          "BLENDER_MCP_HOST": "127.0.0.1",
+          "BLENDER_MCP_PORT": "9877",
+          "PYTHONUTF8": "1",
+          "BLENDER_USER_CONFIG": "@@ROOT_JSON@@\\opencode-agr\\.opencode\\blender-background\\config",
+          "BLENDER_USER_SCRIPTS": "@@ROOT_JSON@@\\opencode-agr\\.opencode\\blender-background\\scripts",
+          "BLENDER_USER_DATAFILES": "@@ROOT_JSON@@\\opencode-agr\\.opencode\\blender-background\\datafiles",
+          "BLENDER_USER_EXTENSIONS": "@@ROOT_JSON@@\\opencode-agr\\.opencode\\blender-background\\extensions"
+        }
+      },
+      "autocad": {
+        "type": "local",
+        "protocol": "legacy",
+        "codemode": false,
+        "command": [
+          "@@HOME_JSON@@\\tools\\dcc-mcp\\.venv\\Scripts\\python.exe",
+          "-B",
+          "@@PILOT_JSON@@\\tools\\mcp\\multicad_stdio.py"
+        ],
+        "cwd": "@@ROOT_JSON@@\\opencode-agr\\.opencode\\cad",
+        "environment": {
+          "PYTHONUTF8": "1"
+        }
+      },
+      "revit": {
+        "type": "local",
+        "protocol": "legacy",
+        "codemode": false,
+        "command": [
+          "@@HOME_JSON@@\\tools\\node\\node.exe",
+          "@@HOME_JSON@@\\tools\\revit-mcp\\dist\\index.js"
+        ],
+        "cwd": "@@HOME_JSON@@\\tools\\revit-mcp",
+        "environment": {
+          "REVIT_MCP_VERSION": "2027",
+          "REVIT_MCP_PORT": "7892"
+        }
+      },
+      "rizomuv": {
+        "type": "local",
+        "protocol": "legacy",
+        "codemode": false,
+        "command": [
+          "@@HOME_JSON@@\\tools\\dcc-mcp\\.venv\\Scripts\\python.exe",
+          "-B",
+          "@@PILOT_JSON@@\\tools\\mcp\\rizomuv_server.py"
+        ],
+        "cwd": "@@ROOT_JSON@@\\opencode-agr",
+        "environment": {
+          "RIZOMUV_EXE": "C:\\Program Files\\Rizom Lab\\RizomUV 2024.1\\rizomuv.exe",
+          "RIZOMUV_LINK_DIR": "C:\\Program Files\\Rizom Lab\\RizomUV 2024.1\\RizomUVLink",
+          "PYTHONUTF8": "1"
+        }
+      },
+      "mnemos": {
+        "type": "local",
+        "protocol": "legacy",
+        "codemode": false,
+        "command": [
+          "@@LOCAL_JSON@@\\OpenCode-Mnemos\\venv\\Scripts\\python.exe",
+          "-BI",
+          "-X",
+          "utf8",
+          "@@LOCAL_JSON@@\\OpenCode-Mnemos\\mnemos_oc.py"
+        ],
+        "cwd": "@@LOCAL_JSON@@\\OpenCode-Mnemos\\stores\\opencode-agr",
+        "environment": {
+          "OC_WORKSPACE": "@@ROOT_JSON@@\\opencode-agr",
+          "OC_STORE": "@@LOCAL_JSON@@\\OpenCode-Mnemos\\stores\\opencode-agr",
+          "OC_CONTOUR": "opencode-agr"
+        }
+      }
+    }
+  },
+  "policies": [
+    {
+      "action": "mcp.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "agrcore",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "agrtools",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "workspace",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "mnemos",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "maxviz",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "blender",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "autocad",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "revit",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "rizomuv",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "question:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "glob:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "grep:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "workspace_*:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "mnemos_*:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrcore_*:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrtools_agr_mesh_names:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrtools_agr_geojson_check:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrtools_agr_package_validate:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "agrtools_agr_xview_parity:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_list_instances:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_select_instance:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_health:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_scene_summary:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_query_scene:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_capture_viewport:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_material_find_unassigned:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_layer_list:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_layer_get_nodes:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_render_settings_get:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_renderer_properties_get:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_render_status:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_render_get_result:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_tool_apis_list:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_tool_api_read:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_job_status:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_job_result:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "blender_get_objects_summary:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "blender_status:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "blender_start_for_task:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "blender_get_object_detail_summary:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "blender_get_screenshot_of_window_as_image:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "blender_get_blendfile_summary_datablocks_for_cli:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "blender_get_blendfile_summary_missing_files_for_cli:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "blender_get_blendfile_summary_path_info_for_cli:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "blender_get_python_api_docs:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_ping:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_get_version:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_get_document_info:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_get_active_view:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_get_selected_elements:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_get_element_info:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_get_element_geometry:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_get_parameter:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_get_views:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_get_linked_files:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_list_categories:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_list_levels:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_list_sheets:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_list_rooms:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_find_elements:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "rizomuv_get_session_status:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "rizomuv_get_version:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "write:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "apply_patch:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "external_directory:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_select_objects:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_set_view:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_activate_camera:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_transform_object:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_material_assign:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_material_create:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_render_settings_set:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_render_start:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_scene_save:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_scene_merge:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_import_file:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_export_file:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_run_macro:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_run_script_file:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_run_script:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxviz_max_tool_api_call:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "blender_execute_blender_code:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "blender_execute_blender_code_for_cli:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "blender_render_thumbnail_to_path:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "blender_render_viewport_to_path:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "autocad_*:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_open_document:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_open_view:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_export_ifc:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_export_view_pdf:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_save_as:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_create_wall:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_create_floor:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_create_level:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_create_3d_view:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_place_family_instance:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_move_element:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "revit_revit_set_parameter:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "rizomuv_open_session:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "rizomuv_load_obj:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "rizomuv_load_mesh:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "rizomuv_save_mesh:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "rizomuv_unfold_visible:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "rizomuv_optimize_visible:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "rizomuv_pack_visible:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "rizomuv_close_managed_session:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "ctx_stats:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "ctx_search:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "ctx_index:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "tokenscope:*",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "maxdev",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_list_max_instances:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_select_max_instance:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_get_selected_max_instance:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_release_max_instance:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_query_scene:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_get_bridge_status:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_get_instances:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_get_dependencies:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_resolve_node_refs:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_get_hierarchy:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_get_object_properties:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_analyze_node_orientation:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_inspect_mesh:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_geometry_qa:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_contact_check:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_inspect_curve:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_get_materials:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_get_material_slots:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_inspect_material_network:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_material_roles:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_inspect_object:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_inspect_properties:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_inspect_modifier_properties:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_inspect_plugin_class:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_inspect_plugin_instance:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_get_plugin_manifest:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_lighting_capabilities:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_inspect_lights:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_get_railclone_output:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_get_camera_sequence:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_execute_maxscript:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_execute_python:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_scene_patch:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_scene_qa:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_manage_scene:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_create_object:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_delete_objects:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_transform_object:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_set_parent:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_select_objects:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_set_visibility:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_clone_objects:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_add_modifier:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_remove_modifier:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_set_modifier_state:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_collapse_modifier_stack:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_make_modifier_unique:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_set_modifier_property:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_boolean_operation:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_draw_spline:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_edit_vertices:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_mesh_edit:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_create_mesh:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_loft_mesh:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_curve_model:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_edit_curve:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_assign_material:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_set_material_property:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_set_material_properties:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_create_texture_map:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_set_texture_map_properties:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_set_sub_material:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_create_material_from_textures:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_smart_import:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_replace_material:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_batch_replace_materials:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_plugin_patch:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_create_lights:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_edit_lights:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_manage_layers:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_manage_groups:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_manage_selection_sets:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_agent_viewport:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_set_viewport:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_capture_viewport:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_capture_multi_view:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_batch_rename_objects:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_inspect_max_file:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_merge_from_file:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_batch_file_info:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_render_scene:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_render_automations:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "maxdev_scatter_forest_pack:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "task_progress:*",
+      "effect": "allow"
+    }
+  ],
+  "permissions": [
+    {
+      "action": "*",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "question",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "glob",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "grep",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "workspace_*",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "mnemos_*",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "agrcore_*",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "agrtools_agr_mesh_names",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "agrtools_agr_geojson_check",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "agrtools_agr_package_validate",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "agrtools_agr_xview_parity",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_list_instances",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_select_instance",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_health",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_scene_summary",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_query_scene",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_capture_viewport",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_material_find_unassigned",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_layer_list",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_layer_get_nodes",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_render_settings_get",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_renderer_properties_get",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_render_status",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_render_get_result",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_tool_apis_list",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_tool_api_read",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_job_status",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxviz_max_job_result",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "blender_get_objects_summary",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "blender_status",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "blender_start_for_task",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "blender_get_object_detail_summary",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "blender_get_screenshot_of_window_as_image",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "blender_get_blendfile_summary_datablocks_for_cli",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "blender_get_blendfile_summary_missing_files_for_cli",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "blender_get_blendfile_summary_path_info_for_cli",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "blender_get_python_api_docs",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_ping",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_get_version",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_get_document_info",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_get_active_view",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_get_selected_elements",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_get_element_info",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_get_element_geometry",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_get_parameter",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_get_views",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_get_linked_files",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_list_categories",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_list_levels",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_list_sheets",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_list_rooms",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "revit_revit_find_elements",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "rizomuv_get_session_status",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "rizomuv_get_version",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "write",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "apply_patch",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "external_directory",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_select_objects",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_set_view",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_activate_camera",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_transform_object",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_material_assign",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_material_create",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_render_settings_set",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_render_start",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_scene_save",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_scene_merge",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_import_file",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_export_file",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_run_macro",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_run_script_file",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_run_script",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxviz_max_tool_api_call",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "blender_execute_blender_code",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "blender_execute_blender_code_for_cli",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "blender_render_thumbnail_to_path",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "blender_render_viewport_to_path",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "autocad_*",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "revit_revit_open_document",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "revit_revit_open_view",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "revit_revit_export_ifc",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "revit_revit_export_view_pdf",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "revit_revit_save_as",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "revit_revit_create_wall",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "revit_revit_create_floor",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "revit_revit_create_level",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "revit_revit_create_3d_view",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "revit_revit_place_family_instance",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "revit_revit_move_element",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "revit_revit_set_parameter",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "rizomuv_open_session",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "rizomuv_load_obj",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "rizomuv_load_mesh",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "rizomuv_save_mesh",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "rizomuv_unfold_visible",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "rizomuv_optimize_visible",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "rizomuv_pack_visible",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "rizomuv_close_managed_session",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "workspace_import_file",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "ctx_stats",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "ctx_search",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "ctx_index",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "tokenscope",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_list_max_instances",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_select_max_instance",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_get_selected_max_instance",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_release_max_instance",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_query_scene",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_get_bridge_status",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_get_instances",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_get_dependencies",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_resolve_node_refs",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_get_hierarchy",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_get_object_properties",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_analyze_node_orientation",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_inspect_mesh",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_geometry_qa",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_contact_check",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_inspect_curve",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_get_materials",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_get_material_slots",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_inspect_material_network",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_material_roles",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_inspect_object",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_inspect_properties",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_inspect_modifier_properties",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_inspect_plugin_class",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_inspect_plugin_instance",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_get_plugin_manifest",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_lighting_capabilities",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_inspect_lights",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_get_railclone_output",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_get_camera_sequence",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "maxdev_execute_maxscript",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_execute_python",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_scene_patch",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_scene_qa",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_manage_scene",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_create_object",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_delete_objects",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_transform_object",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_set_parent",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_select_objects",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_set_visibility",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_clone_objects",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_add_modifier",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_remove_modifier",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_set_modifier_state",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_collapse_modifier_stack",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_make_modifier_unique",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_set_modifier_property",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_boolean_operation",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_draw_spline",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_edit_vertices",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_mesh_edit",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_create_mesh",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_loft_mesh",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_curve_model",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_edit_curve",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_assign_material",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_set_material_property",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_set_material_properties",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_create_texture_map",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_set_texture_map_properties",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_set_sub_material",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_create_material_from_textures",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_smart_import",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_replace_material",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_batch_replace_materials",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_plugin_patch",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_create_lights",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_edit_lights",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_manage_layers",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_manage_groups",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_manage_selection_sets",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_agent_viewport",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_set_viewport",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_capture_viewport",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_capture_multi_view",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_batch_rename_objects",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_inspect_max_file",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_merge_from_file",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_batch_file_info",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_render_scene",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_render_automations",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "maxdev_scatter_forest_pack",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "task_progress",
+      "resource": "*",
+      "effect": "allow"
+    }
+  ],
+  "instructions": [
+    "@@HOME_JSON@@\\.codex\\skills\\forma-library\\SKILL.md"
+  ],
+  "plugins": [
+    "context-mode@2.2.24",
+    "@ramtinj95/opencode-tokenscope@2.1.0"
+  ]
+}

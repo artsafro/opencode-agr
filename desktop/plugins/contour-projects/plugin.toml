@@ -1,0 +1,11 @@
+id = "contour-projects"
+name = "Проекты и чаты · AGR и MaxViz"
+description = "Собирает чаты по объектам из паспортов. Кнопка списка возвращает штатную навигацию. Чаты и файлы проектов не меняет."
+contract = "1.22"
+version = "1.0.0"
+entry = "init.js"
+capabilities = []
+
+[[stores]]
+name = "tree"
+scope = "global"

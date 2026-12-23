@@ -1,0 +1,7 @@
+id = "contour-progress"
+name = "Ход задачи · AGR и MaxViz"
+version = "1.0.0"
+contract = "1.22"
+entry = "init.js"
+description = "Этапы, оставшееся время и ход операции над полем ввода. Только чтение локального состояния текущего чата."
+capabilities = []

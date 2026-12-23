@@ -1,0 +1,6 @@
+# Preserve exact bytes of the verified templates and hash-pinned modules.
+profiles/** -text whitespace=cr-at-eol,-blank-at-eof
+plugins/** -text whitespace=cr-at-eol,-blank-at-eof
+shared/** -text whitespace=cr-at-eol,-blank-at-eof
+extras/** -text whitespace=cr-at-eol,-blank-at-eof
+extras/*.patch whitespace=cr-at-eol,-blank-at-eol

@@ -1,0 +1,58 @@
+diff --git a/src/dt_ai/intake/opencode_session.py b/src/dt_ai/intake/opencode_session.py
+index f85b1b7..b3e591b 100644
+--- a/src/dt_ai/intake/opencode_session.py
++++ b/src/dt_ai/intake/opencode_session.py
+@@ -35,11 +35,25 @@ def opencode_project() -> Path:
+     return Path(root)
+ 
+ 
++def _desktop_cli() -> Path:
++    """Desktop 2.x stages the CLI under Roaming. Never resolve it from the job or PATH."""
++    roaming = Path(os.environ.get("APPDATA", ""))
++    if roaming.is_absolute():
++        candidates = [p for p in (roaming / "rune-opencode.stable/cli").glob("*/opencode-cli.exe")
++                      if p.is_file() and re.fullmatch(r"\d+\.\d+\.\d+-[\w.-]+", p.parent.name)]
++        if candidates:
++            return max(candidates, key=lambda p: p.stat().st_mtime_ns)
++    local = Path(os.environ.get("LOCALAPPDATA", ""))
++    if not local.is_absolute():
++        raise OpenCodeSessionError("OpenCode Desktop CLI is unavailable")
++    return local / "Programs/ai.opencode.desktop/resources/opencode-cli.exe"
++
++
+ def export_session(session_id: str, root: Path) -> dict[str, Any]:
+     if not isinstance(session_id, str) or not SESSION.fullmatch(session_id):
+         raise OpenCodeSessionError("Invalid OpenCode session ID")
+-    cli = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/ai.opencode.desktop/resources/opencode-cli.exe"
+     try:
++        cli = _desktop_cli()
+         exported = subprocess.run([str(cli), "session", "export", session_id], cwd=root, check=True,
+                                   stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", timeout=30)
+         return json.loads(exported.stdout)
+diff --git a/tests/test_opencode_session_2384.py b/tests/test_opencode_session_2384.py
+index 24a37b2..0050a50 100644
+--- a/tests/test_opencode_session_2384.py
++++ b/tests/test_opencode_session_2384.py
+@@ -148,10 +148,21 @@ def test_opencode_reply_needs_project_and_valid_session(shown, monkeypatch, caps
+     assert not calls and files(job) == before
+ 
+ 
++def test_versioned_desktop_cli(monkeypatch, tmp_path):
++    monkeypatch.setenv("APPDATA", str(tmp_path))
++    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
++    assert opencode_session._desktop_cli() == tmp_path / "Programs/ai.opencode.desktop/resources/opencode-cli.exe"
++    exe = tmp_path / "rune-opencode.stable/cli/2.6.7-x64-28499b3e75ea/opencode-cli.exe"
++    exe.parent.mkdir(parents=True)
++    exe.touch()
++    assert opencode_session._desktop_cli() == exe
++
++
+ def test_opencode_reply_fresh_cli_without_desktop_service_writes_nothing(shown, tmp_path):
+     job, data, project = shown
+     before = files(job)
+-    env = {**os.environ, "PYTHONUTF8": "1", "AGR_INTAKE_ROOT": str(project), "LOCALAPPDATA": str(tmp_path / "none")}
++    env = {**os.environ, "PYTHONUTF8": "1", "AGR_INTAKE_ROOT": str(project),
++           "LOCALAPPDATA": str(tmp_path / "none"), "APPDATA": str(tmp_path / "none")}
+     run = subprocess.run([sys.executable, "-m", "dt_ai.cli.agr", "stage-decision", str(job), data["stage"], "--sheet",
+                           data["sha256"], "--text", QUOTE, "--who", "operator", "--source", "opencode",
+                           "--session", SESSION, "--receipt", data["receipt"]],

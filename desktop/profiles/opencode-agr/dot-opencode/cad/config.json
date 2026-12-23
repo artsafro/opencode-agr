@@ -1,0 +1,14 @@
+{
+  "cad": {
+    "autocad": {
+      "type": "AUTOCAD",
+      "prog_id": "AutoCAD.Application",
+      "startup_wait_time": 35
+    }
+  },
+  "output": {
+    "directory": "@@ROOT_JSON@@\\opencode-agr\\jobs",
+    "format": "dwg",
+    "allow_arbitrary_paths": false
+  }
+}
